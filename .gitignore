@@ -1,0 +1,18 @@
+# Local product planning is intentionally not part of the public repository.
+/plans/
+
+# macOS Finder metadata
+.DS_Store
+
+# Dependencies and generated output
+node_modules/
+dist/
+storybook-static/
+target/
+
+# Local environment and IDE files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
