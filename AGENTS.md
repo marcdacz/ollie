@@ -25,10 +25,18 @@ Ollie means **On-device Local Life Interaction Engine**. It is a local-first mac
 
 ## Local Development Loop
 
-- Keep the exact local development commands in this file as tooling is introduced; do not document commands that the repository cannot run yet.
-- When the frontend prototype exists, document the install, Storybook, component-test, and interaction-test commands here.
-- When Tauri is introduced, document the macOS development, Rust unit-test, and packaging-validation commands here.
+- Install dependencies: `npm install`.
+- Run the Storybook prototype: `npm run storybook`; use the localhost URL reported by Storybook.
+- Run the standalone Vite preview: `npm run dev`.
+- Run the full Storybook interaction suite: `npm test`. The first run on a new machine also needs `npx playwright install chromium`.
+- Validate the production frontend build: `npm run build`.
+- Validate the static Storybook build: `npm run build-storybook`.
+- Run the native macOS app: `npm run tauri:dev`.
+- Run Rust domain tests: `npm run tauri:test`.
+- Validate a native macOS bundle: `npm run tauri:build`.
 - Keep the fastest useful loop first: change a story, view it in Storybook, run focused tests, then verify the integrated macOS behavior when that runtime exists.
+- Vite owns emitted frontend assets. Keep TypeScript in `noEmit` mode so generated JavaScript never shadows the authored `.ts` or `.tsx` source files.
+- When Tauri is introduced, add its macOS development, Rust unit-test, and packaging-validation commands here in the same change.
 - Update this section in the same change that adds or renames a script, test target, or required local dependency.
 
 ## macOS Pet Surface
@@ -36,6 +44,7 @@ Ollie means **On-device Local Life Interaction Engine**. It is a local-first mac
 - The v1 pet uses a transparent window and is distributed directly as a signed and notarized macOS app. Do not target the Mac App Store unless the window model is explicitly revisited.
 - The pet follows the user across Spaces and hides while another app is full screen.
 - The pet surface must not steal keyboard focus. Only visible pet pixels and visible bubble controls may receive pointer input; transparent surroundings must pass through to the desktop.
+- Keep the pet and speech bubbles within a 16px usable-surface inset. Speech bubbles must be positioned from their measured rendered bounds beside, never over, the pet's face: choose the roomier horizontal side, clamp the final placement, and align the side-tail's vertical offset to the mouth anchor.
 - The default interaction ends with the pet leaving and hiding. Persist placement, not a permanently visible idle pet.
 - Keep the cat's drag reaction playful and comfortable: a light scruff hold, a short gentle landing, then shake, groom, look, and jump away.
 
