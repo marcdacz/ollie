@@ -1,67 +1,40 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { TestMessagePanel } from './TestMessagePanel';
 
 const meta = {
-  title: 'Settings/Test Message',
+  title: 'Settings/Test message',
   component: TestMessagePanel,
   decorators: [
-    (Story) => (
-      <div className="settings-story">
-        <Story />
-      </div>
-    ),
+    (Story) => <div className="settings-story"><Story /></div>,
   ],
+  args: { onSend: () => undefined },
 } satisfies Meta<typeof TestMessagePanel>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Ready: Story = {
-  args: {
-    onSend: () => undefined,
-  },
-};
+function InteractiveTestMessage() {
+  const [sent, setSent] = useState<{ message: string; requiresAcknowledgement: boolean } | null>(null);
 
-export const ValidationError: Story = {
-  args: {
-    onSend: () => undefined,
-  },
+  return (
+    <>
+      <TestMessagePanel onSend={(message, requiresAcknowledgement) => setSent({ message, requiresAcknowledgement })} />
+      {sent ? <p role="status">{sent.requiresAcknowledgement ? 'Acknowledgement requested.' : 'Message sent.'}</p> : null}
+    </>
+  );
+}
+
+export const Default: Story = { render: () => <InteractiveTestMessage /> };
+
+export const RequiresAcknowledgement: Story = {
+  render: () => <InteractiveTestMessage />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const input = canvas.getByRole('textbox', { name: 'What should Ollie say?' });
-    await userEvent.clear(input);
-    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Write a message for Ollie first.');
-  },
-};
-
-export const Sending: Story = {
-  args: {
-    onSend: () => new Promise(() => undefined),
-  },
-};
-
-export const Success: Story = {
-  args: {
-    onSend: () => Promise.resolve(),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
-    await expect(canvas.getByText('Message queued')).toBeVisible();
-  },
-};
-
-export const SendError: Story = {
-  args: {
-    onSend: () => Promise.reject(new Error('Native bridge unavailable')),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
-    await expect(canvas.getByRole('alert')).toHaveTextContent(
-      'Ollie could not send that message. Please try again.',
-    );
+    await userEvent.type(canvas.getByLabelText('What should Ollie say?'), 'Please confirm this reminder.');
+    await userEvent.click(canvas.getByLabelText('Require acknowledgement'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Show' }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Acknowledgement requested.');
   },
 };

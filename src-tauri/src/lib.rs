@@ -7,14 +7,40 @@ use tauri::{
 };
 
 const PLACEMENT_FILE: &str = "pet-placement.json";
-const PET_WIDTH: u32 = 384;
-const PET_HEIGHT: u32 = 320;
+const PREFERENCES_FILE: &str = "cat-preferences.json";
+const PET_WIDTH: u32 = 156;
+const PET_HEIGHT: u32 = 120;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct PetPlacement {
     x: f64,
     y: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CatPreferences {
+    corner: String,
+    theme: String,
+}
+
+impl Default for CatPreferences {
+    fn default() -> Self {
+        Self { corner: "bottom-right".into(), theme: "apricot".into() }
+    }
+}
+
+impl CatPreferences {
+    fn validate(self) -> Result<Self, String> {
+        if !matches!(self.corner.as_str(), "bottom-left" | "bottom-right") {
+            return Err("Cat position must be bottom-left or bottom-right.".into());
+        }
+        if !matches!(self.theme.as_str(), "apricot" | "midnight" | "sage") {
+            return Err("Cat colour is not available.".into());
+        }
+        Ok(self)
+    }
 }
 
 impl PetPlacement {
@@ -57,6 +83,28 @@ fn write_placement(app: &AppHandle, placement: PetPlacement) -> Result<(), Strin
         .map_err(|error| format!("Could not encode Ollie's saved spot: {error}"))?;
     fs::write(placement_path(app)?, contents)
         .map_err(|error| format!("Could not save Ollie's spot: {error}"))
+}
+
+fn preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(placement_path(app)?.with_file_name(PREFERENCES_FILE))
+}
+
+fn read_preferences(app: &AppHandle) -> Result<CatPreferences, String> {
+    let contents = match fs::read_to_string(preferences_path(app)?) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(CatPreferences::default()),
+        Err(error) => return Err(format!("Could not read Ollie's preferences: {error}")),
+    };
+    serde_json::from_str::<CatPreferences>(&contents)
+        .map_err(|error| format!("Ollie's preferences are not valid: {error}"))?
+        .validate()
+}
+
+fn write_preferences(app: &AppHandle, preferences: CatPreferences) -> Result<(), String> {
+    let contents = serde_json::to_vec(&preferences)
+        .map_err(|error| format!("Could not encode Ollie's preferences: {error}"))?;
+    fs::write(preferences_path(app)?, contents)
+        .map_err(|error| format!("Could not save Ollie's preferences: {error}"))
 }
 
 fn place_pet_window(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
@@ -159,10 +207,53 @@ fn show_pet(app: &AppHandle) -> Result<(), String> {
     let window = app
         .get_webview_window("pet")
         .ok_or_else(|| "Ollie's pet window is unavailable.".to_string())?;
-    place_pet_window(app, &window)?;
+    place_cat_window(app, &window)?;
     window
         .show()
         .map_err(|error| format!("Could not show Ollie: {error}"))
+}
+
+fn place_cat_window(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
+    let preferences = read_preferences(app)?;
+    let Some(monitor) = app
+        .primary_monitor()
+        .map_err(|error| format!("Could not find the primary display: {error}"))?
+    else {
+        return Ok(());
+    };
+    let monitor_position = monitor.position();
+    let monitor_size = monitor.size();
+    let x = if preferences.corner == "bottom-left" {
+        monitor_position.x
+    } else {
+        monitor_position.x + monitor_size.width.saturating_sub(PET_WIDTH) as i32
+    };
+    let y = monitor_position.y + monitor_size.height.saturating_sub(PET_HEIGHT + 16) as i32;
+    window.set_position(PhysicalPosition::new(x, y))
+        .map_err(|error| format!("Could not place Ollie: {error}"))
+}
+
+#[tauri::command]
+async fn get_cat_preferences(app: AppHandle) -> Result<CatPreferences, String> {
+    tauri::async_runtime::spawn_blocking(move || read_preferences(&app))
+        .await
+        .map_err(|error| format!("Could not load Ollie's preferences: {error}"))?
+}
+
+#[tauri::command]
+async fn save_cat_preferences(app: AppHandle, preferences: CatPreferences) -> Result<(), String> {
+    let preferences = preferences.validate()?;
+    let event_preferences = preferences.clone();
+    let app_for_write = app.clone();
+    tauri::async_runtime::spawn_blocking(move || write_preferences(&app_for_write, preferences))
+        .await
+        .map_err(|error| format!("Could not save Ollie's preferences: {error}"))??;
+    if let Some(window) = app.get_webview_window("pet") {
+        place_cat_window(&app, &window)?;
+        window.emit("ollie://cat-preferences", event_preferences)
+            .map_err(|error| format!("Could not update Ollie: {error}"))?;
+    }
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -198,10 +289,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_cat_preferences,
             get_pet_placement,
             hide_pet,
             present_pet_message,
-            save_pet_placement
+            save_pet_placement,
+            save_cat_preferences
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ollie");

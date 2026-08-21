@@ -10,6 +10,7 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "settings",
@@ -25,17 +26,19 @@
       {
         "label": "pet",
         "title": "Ollie",
-        "width": 384,
-        "height": 320,
+        "width": 156,
+        "height": 120,
         "resizable": false,
         "fullscreen": false,
         "decorations": false,
         "transparent": true,
         "shadow": false,
         "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
         "skipTaskbar": true,
         "visible": false,
         "focus": false,
+        "focusable": false,
         "url": "index.html?surface=pet"
       }
     ],
