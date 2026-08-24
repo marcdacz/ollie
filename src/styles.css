@@ -52,7 +52,10 @@ body {
 }
 
 .native-settings-shell .settings-panel {
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .native-pet-stage {

@@ -11,6 +11,11 @@ interface AppProps {
   desktop?: OllieDesktopApi;
 }
 
+interface PetMessagePayload {
+  acknowledgementRequired: boolean;
+  message: string;
+}
+
 function getSurface() {
   const requestedSurface = new URLSearchParams(window.location.search).get('surface');
   return requestedSurface === 'pet' || requestedSurface === 'settings' ? requestedSurface : 'preview';
@@ -26,6 +31,7 @@ export default function App({ desktop = getDesktopApi() }: AppProps) {
   const [requiresAcknowledgement, setRequiresAcknowledgement] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const previewRef = useRef<HTMLElement>(null);
+  const petStageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     document.documentElement.dataset.ollieSurface = surface;
@@ -54,13 +60,24 @@ export default function App({ desktop = getDesktopApi() }: AppProps) {
       return;
     }
 
-    let unlisten: (() => void) | undefined;
-    void listen<CatPreferences>('ollie://cat-preferences', (event) => setPreferences(event.payload)).then(
-      (removeListener) => {
-        unlisten = removeListener;
-      },
-    );
-    return () => unlisten?.();
+    let unlistenPreferences: (() => void) | undefined;
+    let unlistenMessage: (() => void) | undefined;
+    void listen<CatPreferences>('ollie://cat-preferences', (event) => setPreferences(event.payload)).then((removeListener) => {
+      unlistenPreferences = removeListener;
+    });
+    void listen<PetMessagePayload>('ollie://pet-message', (event) => {
+      setTestMessage(event.payload.message);
+      setRequiresAcknowledgement(event.payload.acknowledgementRequired);
+      setTestComplete(false);
+      setIsLeaving(false);
+      setTestRun((run) => run + 1);
+    }).then((removeListener) => {
+      unlistenMessage = removeListener;
+    });
+    return () => {
+      unlistenPreferences?.();
+      unlistenMessage?.();
+    };
   }, [surface]);
 
   async function updatePreferences(nextPreferences: CatPreferences) {
@@ -75,12 +92,23 @@ export default function App({ desktop = getDesktopApi() }: AppProps) {
     }
   }
 
-  function runTestMessage(message: string, acknowledgementRequired: boolean) {
+  async function runTestMessage(message: string, acknowledgementRequired: boolean) {
     setTestMessage(message);
     setTestComplete(false);
     setRequiresAcknowledgement(acknowledgementRequired);
     setIsLeaving(false);
     setTestRun((run) => run + 1);
+
+    if (surface !== 'settings') {
+      return;
+    }
+
+    setError('');
+    try {
+      await desktop.presentPetMessage(message, acknowledgementRequired);
+    } catch {
+      setError('Ollie could not appear. Please try again.');
+    }
   }
 
   function acknowledgeTestMessage() {
@@ -107,10 +135,33 @@ export default function App({ desktop = getDesktopApi() }: AppProps) {
     return () => window.clearTimeout(timer);
   }, [isLeaving]);
 
+  useEffect(() => {
+    if (surface !== 'pet' || !testComplete) return;
+    const timer = window.setTimeout(() => {
+      void desktop.hidePet();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [desktop, surface, testComplete]);
+
   if (surface === 'pet') {
     return (
-      <main className={`cat-surface cat-surface--${preferences.corner}`}>
-        <PeekingCat theme={preferences.theme} />
+      <main className={`cat-surface cat-surface--${preferences.corner}`} ref={petStageRef}>
+        <PeekingCat
+          key={`native-cat-${testRun}`}
+          motion={isLeaving ? 'leaving' : testComplete ? 'hidden' : testRun && requiresAcknowledgement ? 'awaiting-ack' : 'routine'}
+          theme={preferences.theme}
+        />
+        {testMessage ? (
+          <PetSpeechBubble
+            acknowledgementRequired={requiresAcknowledgement}
+            animated
+            corner={preferences.corner}
+            key={`native-bubble-${testRun}`}
+            onAcknowledge={acknowledgeTestMessage}
+            stageRef={petStageRef}
+            text={testMessage}
+          />
+        ) : null}
       </main>
     );
   }

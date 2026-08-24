@@ -3,6 +3,8 @@ import { defaultCatPreferences, isCatPreferences, type CatPreferences } from './
 
 export interface OllieDesktopApi {
   getCatPreferences(): Promise<CatPreferences>;
+  hidePet(): Promise<void>;
+  presentPetMessage(message: string, acknowledgementRequired: boolean): Promise<void>;
   saveCatPreferences(preferences: CatPreferences): Promise<void>;
 }
 
@@ -18,6 +20,12 @@ export const browserDesktopApi: OllieDesktopApi = {
       return defaultCatPreferences;
     }
   },
+  async presentPetMessage() {
+    // Storybook and the browser preview keep the interaction local.
+  },
+  async hidePet() {
+    // Storybook and the browser preview keep the interaction local.
+  },
   async saveCatPreferences(preferences) {
     window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(preferences));
   },
@@ -25,6 +33,8 @@ export const browserDesktopApi: OllieDesktopApi = {
 
 const tauriDesktopApi: OllieDesktopApi = {
   getCatPreferences: () => invoke<CatPreferences>('get_cat_preferences'),
+  hidePet: () => invoke<void>('hide_pet'),
+  presentPetMessage: (message, acknowledgementRequired) => invoke<void>('present_pet_message', { message, acknowledgementRequired }),
   saveCatPreferences: (preferences) => invoke<void>('save_cat_preferences', { preferences }),
 };
 

@@ -1,15 +1,17 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 use tauri::{
+    image::Image,
     menu::{MenuBuilder, MenuItemBuilder},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
+    AppHandle, Emitter, Manager, PhysicalPosition, Theme, WebviewWindow, WindowEvent,
 };
 
 const PLACEMENT_FILE: &str = "pet-placement.json";
 const PREFERENCES_FILE: &str = "cat-preferences.json";
-const PET_WIDTH: u32 = 156;
-const PET_HEIGHT: u32 = 120;
+const TRAY_ICON_ID: &str = "ollie-tray";
+const TRAY_LIGHT_ICON: &[u8] = include_bytes!("../icons/tray-light.png");
+const TRAY_DARK_ICON: &[u8] = include_bytes!("../icons/tray-dark.png");
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,9 +27,36 @@ struct CatPreferences {
     theme: String,
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PetMessage {
+    acknowledgement_required: bool,
+    message: String,
+}
+
+fn tray_icon_for(theme: &Theme) -> Result<Image<'static>, String> {
+    let bytes = match theme {
+        Theme::Dark => TRAY_DARK_ICON,
+        _ => TRAY_LIGHT_ICON,
+    };
+    Image::from_bytes(bytes)
+        .map_err(|error| format!("Could not load Ollie's menu bar icon: {error}"))
+}
+
+fn update_tray_icon(app: &AppHandle, theme: &Theme) -> Result<(), String> {
+    let tray = app
+        .tray_by_id(TRAY_ICON_ID)
+        .ok_or_else(|| "Ollie's menu bar icon is unavailable.".to_string())?;
+    tray.set_icon_with_as_template(Some(tray_icon_for(theme)?), false)
+        .map_err(|error| format!("Could not update Ollie's menu bar icon: {error}"))
+}
+
 impl Default for CatPreferences {
     fn default() -> Self {
-        Self { corner: "bottom-right".into(), theme: "apricot".into() }
+        Self {
+            corner: "bottom-right".into(),
+            theme: "apricot".into(),
+        }
     }
 }
 
@@ -92,7 +121,9 @@ fn preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
 fn read_preferences(app: &AppHandle) -> Result<CatPreferences, String> {
     let contents = match fs::read_to_string(preferences_path(app)?) {
         Ok(contents) => contents,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(CatPreferences::default()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(CatPreferences::default())
+        }
         Err(error) => return Err(format!("Could not read Ollie's preferences: {error}")),
     };
     serde_json::from_str::<CatPreferences>(&contents)
@@ -107,47 +138,32 @@ fn write_preferences(app: &AppHandle, preferences: CatPreferences) -> Result<(),
         .map_err(|error| format!("Could not save Ollie's preferences: {error}"))
 }
 
-fn place_pet_window(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
-    let Some(placement) = read_placement(app)? else {
-        return Ok(());
-    };
-    let Some(monitor) = window
-        .current_monitor()
-        .map_err(|error| format!("Could not find Ollie's display: {error}"))?
-        .or(app
-            .primary_monitor()
-            .map_err(|error| format!("Could not find the primary display: {error}"))?)
-    else {
-        return Ok(());
-    };
-
-    let monitor_position = monitor.position();
-    let monitor_size = monitor.size();
-    let available_width = monitor_size.width.saturating_sub(PET_WIDTH) as f64;
-    let available_height = monitor_size.height.saturating_sub(PET_HEIGHT) as f64;
-    let x = monitor_position.x + (available_width * placement.x / 100.0).round() as i32;
-    let y = monitor_position.y + (available_height * placement.y / 100.0).round() as i32;
-    window
-        .set_position(PhysicalPosition::new(x, y))
-        .map_err(|error| format!("Could not place Ollie: {error}"))
-}
-
 fn pet_window_placement(window: &WebviewWindow) -> Result<PetPlacement, String> {
     let monitor = window
         .current_monitor()
         .map_err(|error| format!("Could not find Ollie's display: {error}"))?
         .ok_or_else(|| "Ollie could not find a display for this spot.".to_string())?;
-    let monitor_position = monitor.position();
-    let monitor_size = monitor.size();
+    let work_area = monitor.work_area();
+    let window_size = window
+        .outer_size()
+        .map_err(|error| format!("Could not read Ollie's size: {error}"))?;
     let window_position = window
         .outer_position()
         .map_err(|error| format!("Could not read Ollie's position: {error}"))?;
-    let available_width = monitor_size.width.saturating_sub(PET_WIDTH).max(1) as f64;
-    let available_height = monitor_size.height.saturating_sub(PET_HEIGHT).max(1) as f64;
+    let available_width = work_area
+        .size
+        .width
+        .saturating_sub(window_size.width)
+        .max(1) as f64;
+    let available_height = work_area
+        .size
+        .height
+        .saturating_sub(window_size.height)
+        .max(1) as f64;
 
     PetPlacement {
-        x: (window_position.x - monitor_position.x) as f64 / available_width * 100.0,
-        y: (window_position.y - monitor_position.y) as f64 / available_height * 100.0,
+        x: (window_position.x - work_area.position.x) as f64 / available_width * 100.0,
+        y: (window_position.y - work_area.position.y) as f64 / available_height * 100.0,
     }
     .validate()
 }
@@ -176,20 +192,27 @@ async fn save_pet_placement(
 }
 
 #[tauri::command]
-fn present_pet_message(app: AppHandle, message: String) -> Result<(), String> {
+fn present_pet_message(
+    app: AppHandle,
+    message: String,
+    acknowledgement_required: bool,
+) -> Result<(), String> {
     if message.trim().is_empty() || message.chars().count() > 140 {
         return Err("Pet messages must contain 1–140 characters.".into());
     }
 
+    show_pet(&app)?;
     let window = app
         .get_webview_window("pet")
         .ok_or_else(|| "Ollie's pet window is unavailable.".to_string())?;
-    place_pet_window(&app, &window)?;
     window
-        .show()
-        .map_err(|error| format!("Could not show Ollie: {error}"))?;
-    window
-        .emit("ollie://pet-message", message)
+        .emit(
+            "ollie://pet-message",
+            PetMessage {
+                acknowledgement_required,
+                message,
+            },
+        )
         .map_err(|error| format!("Could not deliver Ollie's message: {error}"))
 }
 
@@ -207,6 +230,9 @@ fn show_pet(app: &AppHandle) -> Result<(), String> {
     let window = app
         .get_webview_window("pet")
         .ok_or_else(|| "Ollie's pet window is unavailable.".to_string())?;
+    window
+        .unminimize()
+        .map_err(|error| format!("Could not restore Ollie: {error}"))?;
     place_cat_window(app, &window)?;
     window
         .show()
@@ -221,15 +247,18 @@ fn place_cat_window(app: &AppHandle, window: &WebviewWindow) -> Result<(), Strin
     else {
         return Ok(());
     };
-    let monitor_position = monitor.position();
-    let monitor_size = monitor.size();
+    let work_area = monitor.work_area();
+    let window_size = window
+        .outer_size()
+        .map_err(|error| format!("Could not read Ollie's size: {error}"))?;
     let x = if preferences.corner == "bottom-left" {
-        monitor_position.x
+        work_area.position.x
     } else {
-        monitor_position.x + monitor_size.width.saturating_sub(PET_WIDTH) as i32
+        work_area.position.x + work_area.size.width.saturating_sub(window_size.width) as i32
     };
-    let y = monitor_position.y + monitor_size.height.saturating_sub(PET_HEIGHT + 16) as i32;
-    window.set_position(PhysicalPosition::new(x, y))
+    let y = work_area.position.y + work_area.size.height.saturating_sub(window_size.height) as i32;
+    window
+        .set_position(PhysicalPosition::new(x, y))
         .map_err(|error| format!("Could not place Ollie: {error}"))
 }
 
@@ -250,7 +279,8 @@ async fn save_cat_preferences(app: AppHandle, preferences: CatPreferences) -> Re
         .map_err(|error| format!("Could not save Ollie's preferences: {error}"))??;
     if let Some(window) = app.get_webview_window("pet") {
         place_cat_window(&app, &window)?;
-        window.emit("ollie://cat-preferences", event_preferences)
+        window
+            .emit("ollie://cat-preferences", event_preferences)
             .map_err(|error| format!("Could not update Ollie: {error}"))?;
     }
     Ok(())
@@ -270,7 +300,14 @@ pub fn run() {
                 .item(&quit)
                 .build()?;
 
-            TrayIconBuilder::with_id("ollie-tray")
+            let theme = app
+                .get_webview_window("settings")
+                .and_then(|window| window.theme().ok())
+                .unwrap_or(Theme::Light);
+
+            TrayIconBuilder::with_id(TRAY_ICON_ID)
+                .icon(tray_icon_for(&theme)?)
+                .icon_as_template(false)
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show-pet" => {
@@ -296,6 +333,11 @@ pub fn run() {
             save_pet_placement,
             save_cat_preferences
         ])
+        .on_window_event(|window, event| {
+            if let WindowEvent::ThemeChanged(theme) = event {
+                let _ = update_tray_icon(window.app_handle(), theme);
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running Ollie");
 }
