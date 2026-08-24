@@ -57,6 +57,7 @@ export function PetMessagePlayground() {
 }
 
 interface PetSpeechBubbleProps {
+  acknowledgementLabel?: string;
   acknowledgementRequired?: boolean;
   animated?: boolean;
   corner: CatCorner;
@@ -72,7 +73,7 @@ interface BubblePosition {
   top: number;
 }
 
-export function PetSpeechBubble({ acknowledgementRequired = false, animated = false, corner, onAcknowledge, stageRef, text }: PetSpeechBubbleProps) {
+export function PetSpeechBubble({ acknowledgementLabel = 'OK', acknowledgementRequired = false, animated = false, corner, onAcknowledge, stageRef, text }: PetSpeechBubbleProps) {
   const bubbleRef = useRef<HTMLElement>(null);
   const [position, setPosition] = useState<BubblePosition | null>(null);
 
@@ -125,7 +126,7 @@ export function PetSpeechBubble({ acknowledgementRequired = false, animated = fa
       style={style}
     >
       <RichMessage text={text} />
-      {acknowledgementRequired ? <button className="pet-speech-bubble__acknowledge" onClick={onAcknowledge} type="button">OK</button> : null}
+      {acknowledgementRequired ? <button className="pet-speech-bubble__acknowledge" onClick={onAcknowledge} type="button">{acknowledgementLabel}</button> : null}
     </aside>
   );
 }
