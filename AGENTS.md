@@ -23,6 +23,15 @@ Ollie means **On-device Local Life Interaction Engine**. It is a local-first mac
 - Dense configuration surfaces should stay quiet and scannable; the pet experience can be more playful.
 - Verify keyboard focus, contrast, hit targets, text wrapping, responsive behavior, and reduced-motion behavior before calling a story accepted.
 
+## Design System Enforcement
+
+- Treat `docs/design-system.md` as the durable UI delivery contract and `src/design-system/tokens.css` as the sole source of shared visual values.
+- Use semantic tokens and the documented 4-point scale; do not introduce raw feature colours or unexplained repeated spacing values.
+- Build visible work from shared patterns before adding page-local CSS. New interactive patterns need default, hover, pressed, focus-visible, disabled, and pending states where applicable.
+- Every visible slice needs a Storybook contract before Tauri integration. Storybook is the source of truth for visible product decisions, including applicable loading, empty, error, success, disabled, hover, focus, and pressed states.
+- Run `npm run test:design-system`, `npm test`, `npm run test:visual`, and `npm run build` before handing off a production-facing UI change. Review relevant stories at normal and narrow widths.
+- Keep pet-specific geometry deliberate: the pet and bubble stay within the 16px usable inset, bubbles sit beside the face, and all pet motion honours reduced-motion preferences.
+
 ## Local Development Loop
 
 - Install dependencies: `npm install`.

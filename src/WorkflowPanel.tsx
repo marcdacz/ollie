@@ -138,7 +138,7 @@ export function WorkflowPanel({ error = '', loading = false, onRunNow, onSave, s
       </div>
 
       <button aria-expanded={showYaml} className="yaml-toggle" onClick={() => setShowYaml((visible) => !visible)} type="button">{showYaml ? 'Hide YAML' : 'Preview YAML'}</button>
-      {showYaml ? <pre aria-label="Workflow YAML" className="workflow-yaml">{workflowToYaml(draft)}</pre> : null}
+      {showYaml ? <pre aria-label="Workflow YAML" className="workflow-yaml" tabIndex={0}>{workflowToYaml(draft)}</pre> : null}
     </section>
   );
 }

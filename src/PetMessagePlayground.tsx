@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { CatCorner } from './cat';
 import { PeekingCat } from './PeekingCat';
-
-const EDGE_INSET = 16;
+import { Button } from './design-system/components';
 
 export function PetMessagePlayground() {
   const [corner, setCorner] = useState<CatCorner>('bottom-right');
@@ -48,8 +47,8 @@ export function PetMessagePlayground() {
         </div>
 
         <div className="message-actions">
-          <button className="message-action" disabled={!trimmedDraft} type="submit">Show message</button>
-          <button className="message-action message-action--secondary" disabled={!message} onClick={() => setMessage('')} type="button">Hide message</button>
+          <Button disabled={!trimmedDraft} type="submit">Show message</Button>
+          <Button disabled={!message} onClick={() => setMessage('')} variant="secondary">Hide message</Button>
         </div>
       </form>
     </section>
@@ -97,10 +96,12 @@ export function PetSpeechBubble({ acknowledgementLabel = 'OK', acknowledgementRe
       const catRight = catBounds.right - stageBounds.left;
       const catCenter = (catLeft + catRight) / 2;
       const idealLeft = catCenter - bubbleBounds.width / 2;
-      const left = clamp(idealLeft, EDGE_INSET, stageBounds.width - EDGE_INSET - bubbleBounds.width);
+      const inset = designPixel(stage, '--pet-usable-inset');
+      const compactSpace = designPixel(stage, '--space-4');
+      const left = clamp(idealLeft, inset, stageBounds.width - inset - bubbleBounds.width);
       const restingCatHeight = catBounds.width * 264 / 320;
-      const top = clamp(stageBounds.height - restingCatHeight - bubbleBounds.height - 16, EDGE_INSET, stageBounds.height - EDGE_INSET - bubbleBounds.height);
-      const tailOffset = clamp(catCenter - left, 16, bubbleBounds.width - 16);
+      const top = clamp(stageBounds.height - restingCatHeight - bubbleBounds.height - compactSpace, inset, stageBounds.height - inset - bubbleBounds.height);
+      const tailOffset = clamp(catCenter - left, compactSpace, bubbleBounds.width - compactSpace);
       const nextPosition = { left, tailOffset, tailSide: 'bottom' as const, top };
 
       setPosition((previous) => previous && JSON.stringify(previous) === JSON.stringify(nextPosition) ? previous : nextPosition);
@@ -126,7 +127,7 @@ export function PetSpeechBubble({ acknowledgementLabel = 'OK', acknowledgementRe
       style={style}
     >
       <RichMessage text={text} />
-      {acknowledgementRequired ? <button className="pet-speech-bubble__acknowledge" onClick={onAcknowledge} type="button">{acknowledgementLabel}</button> : null}
+      {acknowledgementRequired ? <Button className="pet-speech-bubble__acknowledge" onClick={onAcknowledge} size="compact">{acknowledgementLabel}</Button> : null}
     </aside>
   );
 }
@@ -147,4 +148,8 @@ function RichMessage({ text }: { text: string }) {
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
+}
+
+function designPixel(element: Element, token: string) {
+  return Number.parseFloat(getComputedStyle(element).getPropertyValue(token)) || 16;
 }

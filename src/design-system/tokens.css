@@ -1,0 +1,113 @@
+:root {
+  /* Primitive colour scale. Feature CSS consumes the semantic layer below. */
+  --ollie-neutral-0: #ffffff;
+  --ollie-neutral-50: #f8f8f4;
+  --ollie-neutral-100: #eef3ef;
+  --ollie-neutral-200: #d5ddd5;
+  --ollie-neutral-500: #56655f;
+  --ollie-neutral-700: #22322c;
+  --ollie-teal-500: #087a72;
+  --ollie-teal-600: #08665f;
+  --ollie-teal-700: #064f4a;
+  --ollie-blue-500: #146fea;
+  --ollie-red-600: #b93838;
+  --ollie-green-100: #e7f6ee;
+  --ollie-green-700: #176c45;
+  --ollie-amber-100: #fff4db;
+  --ollie-amber-700: #855500;
+  --ollie-violet-500: #8f3ff2;
+  --ollie-violet-600: #7b2fd8;
+  --ollie-violet-700: #6522b8;
+  --ollie-dark-900: #03050c;
+  --ollie-dark-800: #161528;
+  --ollie-dark-700: #1f1d33;
+  --ollie-dark-600: #26223a;
+
+  /* Semantic colour roles. */
+  --canvas: var(--ollie-neutral-50);
+  --surface: var(--ollie-neutral-0);
+  --surface-raised: var(--ollie-neutral-0);
+  --surface-sunken: var(--ollie-neutral-100);
+  --surface-hover: var(--ollie-neutral-100);
+  --pet-stage: #e9f0eb;
+  --content: var(--ollie-neutral-700);
+  --content-muted: var(--ollie-neutral-500);
+  --content-inverse: var(--ollie-neutral-0);
+  --border: var(--ollie-neutral-200);
+  --border-strong: #bfc9c2;
+  --action: var(--ollie-teal-500);
+  --action-hover: var(--ollie-teal-600);
+  --action-pressed: var(--ollie-teal-700);
+  --focus: var(--ollie-blue-500);
+  --status-success: var(--ollie-green-700);
+  --status-success-surface: var(--ollie-green-100);
+  --status-warning: var(--ollie-amber-700);
+  --status-warning-surface: var(--ollie-amber-100);
+  --status-danger: var(--ollie-red-600);
+
+  /* Typography, spacing, geometry, and motion. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --line-height-tight: 1.16;
+  --line-height-normal: 1.5;
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --border-width: 1px;
+  --control-height-compact: 2rem;
+  --control-height-default: 2.5rem;
+  --bubble-control-height: 2rem;
+  --pet-usable-inset: 1rem;
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-pet: 600ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --z-index-bubble: 2;
+
+  /* Compatibility aliases for pre-system production styles. */
+  --ink: var(--content);
+  --muted-ink: var(--content-muted);
+  --stage: var(--pet-stage);
+  --line: var(--border);
+  --brand: var(--action);
+  --brand-hover: var(--action-hover);
+  --danger: var(--status-danger);
+
+  color: var(--content);
+  background: var(--canvas);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* A semantic theme changes roles, never component implementation. */
+[data-ollie-theme='workflow'] {
+  --canvas: var(--ollie-dark-900);
+  --surface: var(--ollie-dark-800);
+  --surface-raised: var(--ollie-dark-700);
+  --surface-sunken: var(--ollie-dark-900);
+  --surface-hover: var(--ollie-dark-600);
+  --content: #f6f4fb;
+  --content-muted: #b8b3c7;
+  --content-inverse: var(--ollie-neutral-0);
+  --border: rgb(255 255 255 / 0.12);
+  --border-strong: rgb(173 108 255 / 0.4);
+  --action: var(--ollie-violet-500);
+  --action-hover: var(--ollie-violet-600);
+  --action-pressed: var(--ollie-violet-700);
+  --focus: #19c8de;
+}

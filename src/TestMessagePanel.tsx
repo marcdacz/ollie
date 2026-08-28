@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from './design-system/components';
 
 interface TestMessagePanelProps {
   onSend: (message: string, requiresAcknowledgement: boolean) => void;
@@ -20,7 +21,7 @@ export function TestMessagePanel({ onSend }: TestMessagePanelProps) {
       </label>
       <div className="form-footer">
         <span className="form-status">{message.length}/140</span>
-        <button className="send-button" disabled={!value} type="submit">Show</button>
+        <Button disabled={!value} type="submit">Show</Button>
       </div>
     </form>
   );

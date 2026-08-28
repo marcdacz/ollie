@@ -7,6 +7,7 @@ import { PetPreferencesPanel } from './PetPreferencesPanel';
 import { PetSpeechBubble } from './PetMessagePlayground';
 import { TestMessagePanel } from './TestMessagePanel';
 import { WorkflowPanel } from './WorkflowPanel';
+import { StatusMessage } from './design-system/components';
 import type { Workflow } from './workflow';
 
 interface AppProps {
@@ -254,7 +255,7 @@ export default function App({ desktop = getDesktopApi() }: AppProps) {
           workflows={workflows}
         />
         <TestMessagePanel onSend={runTestMessage} />
-        {error ? <p className="field-error" role="alert">{error}</p> : null}
+        {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       </aside>
       {surface === 'preview' ? (
         <section aria-label="Ollie cat preview" className={`cat-preview cat-preview--${preferences.corner}`} ref={previewRef}>
